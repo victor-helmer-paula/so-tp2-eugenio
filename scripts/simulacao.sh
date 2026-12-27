@@ -8,7 +8,12 @@ fi
 
 total=$(wc -m < "$2")
 
-gawk -F '\t' -v total="$total" '
+
+
+metodo=$(basename "$1" .txt)
+metodo=${metodo#abreviaturas_}
+gawk -F '\t' -v total="$total" -v metodo="$metodo" '
+
 ARGIND == 1 {
     abreviatura[$2] = $1
     next
@@ -33,8 +38,6 @@ END {
     if (total > 0)
         percentagem = 100 * poupados / total
 
-    printf "Palavras substituídas: %d\n", substituidas
-    printf "Caracteres originais: %d\n", total
-    printf "Caracteres após substituição: %d\n", depois
-    printf "Poupança: %.2f%%\n", percentagem
+
+    printf "%s;%d;%d;%d;%.2f\n", metodo, substituidas, total, depois, percentagem
 }' "$1" "$2"
