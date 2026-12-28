@@ -2,6 +2,11 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include <locale.h>
+#include <wchar.h>
+#include <wctype.h>
+
+
 #define MAX_LINHA 1024
 
 typedef struct {
@@ -20,13 +25,76 @@ const char *procurar(const Entrada dicionario[], size_t total, const char *palav
     return NULL;
 }
 
-int main(int argc, char *argv[])
+
+int contar_substituicoes(const Entrada dicionario[], size_t total,
+                         const char *nome_texto)
 {
-    if (argc != 3) {
-        fprintf(stderr, "Uso: %s dicionario.txt palavra\n", argv[0]);
+    FILE *texto = fopen(nome_texto, "r");
+    if (texto == NULL) {
+        perror(nome_texto);
         return 1;
     }
 
+    size_t substituicoes = 0;
+    wint_t c = fgetwc(texto);
+
+    while (c != WEOF) {
+        if (!iswalpha(c)) {
+            c = fgetwc(texto);
+            continue;
+        }
+
+        wchar_t palavra[MAX_LINHA];
+        size_t tamanho = 0;
+        int cabe = 1;
+
+        while (c != WEOF && iswalpha(c)) {
+            if (tamanho < MAX_LINHA - 1) {
+                palavra[tamanho++] = towlower(c);
+            } else {
+                cabe = 0;
+            }
+            c = fgetwc(texto);
+        }
+
+        if (cabe) {
+            palavra[tamanho] = L'\0';
+
+            // O dicionário guarda as palavras em UTF-8.
+            char chave[MAX_LINHA];
+            size_t bytes = wcstombs(chave, palavra, sizeof chave);
+
+            if (bytes < sizeof chave &&
+                procurar(dicionario, total, chave) != NULL) {
+                substituicoes++;
+            }
+        }
+    }
+
+    if (ferror(texto)) {
+        perror(nome_texto);
+        fclose(texto);
+        return 1;
+    }
+
+    fclose(texto);
+    printf("Palavras substituídas: %zu\n", substituicoes);
+    return 0;
+}
+
+
+
+int main(int argc, char *argv[])
+{
+if (argc != 3) {
+    fprintf(stderr, "Uso: %s dicionario.txt texto.txt\n", argv[0]);
+    return 1;
+}
+
+if (setlocale(LC_CTYPE, "C.UTF-8") == NULL) {
+    fprintf(stderr, "Não foi possível ativar C.UTF-8.\n");
+    return 1;
+}
     FILE *ficheiro = fopen(argv[1], "r");
     if (ficheiro == NULL) {
         perror(argv[1]);
@@ -80,14 +148,9 @@ int main(int argc, char *argv[])
     }
     fclose(ficheiro);
 
-    if (!erro) {
-        const char *abreviatura = procurar(dicionario, total, argv[2]);
-        if (abreviatura != NULL) {
-            printf("%s -> %s\n", argv[2], abreviatura);
-        } else {
-            printf("Palavra não encontrada: %s\n", argv[2]);
-        }
-    }
+if (!erro) {
+    erro = contar_substituicoes(dicionario, total, argv[2]);
+}
 
     free(dicionario);
     return erro;
