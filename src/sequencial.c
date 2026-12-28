@@ -24,13 +24,29 @@ int main(int argc, char *argv[])
             return 1;
         }
 
-        if (entradas == 0) {
-            linha[strcspn(linha, "\r\n")] = '\0';
-            printf("Primeira entrada: %s\n", linha);
-        }
+        linha[strcspn(linha, "\r\n")] = '\0';
+
+char *tab = strchr(linha, '\t');
+if (tab == NULL) {
+    fprintf(stderr, "Falta a tabulação na linha %d.\n", entradas + 1);
+    fclose(ficheiro);
+    return 1;
+}
+
+// A palavra começa logo depois da tabulação.
+*tab = '\0';
+char *abreviatura = linha;
+char *palavra = tab + 1;
+
+if (entradas == 0) {
+    printf("Abreviatura: %s\n", abreviatura);
+    printf("Palavra completa: %s\n", palavra);
+}
 
         entradas++;
     }
+
+
 
     if (ferror(ficheiro)) {
         perror("Erro de leitura");
