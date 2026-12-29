@@ -36,19 +36,25 @@ int contar_substituicoes(const Entrada dicionario[], size_t total,
     }
 
     size_t substituicoes = 0;
+    size_t originais = 0;
+    size_t poupados = 0;
+
+
     wint_t c = fgetwc(texto);
 
     while (c != WEOF) {
         if (!iswalpha(c)) {
-            c = fgetwc(texto);
-            continue;
-        }
+    originais++;
+    c = fgetwc(texto);
+    continue;
+    }
 
         wchar_t palavra[MAX_LINHA];
         size_t tamanho = 0;
         int cabe = 1;
 
         while (c != WEOF && iswalpha(c)) {
+            originais++;
             if (tamanho < MAX_LINHA - 1) {
                 palavra[tamanho++] = towlower(c);
             } else {
@@ -64,10 +70,21 @@ int contar_substituicoes(const Entrada dicionario[], size_t total,
             char chave[MAX_LINHA];
             size_t bytes = wcstombs(chave, palavra, sizeof chave);
 
-            if (bytes < sizeof chave &&
-                procurar(dicionario, total, chave) != NULL) {
-                substituicoes++;
-            }
+            if (bytes < sizeof chave) {
+    const char *abreviatura = procurar(dicionario, total, chave);
+
+    if (abreviatura != NULL) {
+        size_t letras_abrev = mbstowcs(NULL, abreviatura, 0);
+        if (letras_abrev == (size_t)-1) {
+            fprintf(stderr, "Abreviatura inválida em UTF-8: %s\n", abreviatura);
+            fclose(texto);
+            return 1;
+        }
+
+        substituicoes++;
+        poupados += tamanho - letras_abrev;
+    }
+}
         }
     }
 
@@ -78,7 +95,22 @@ int contar_substituicoes(const Entrada dicionario[], size_t total,
     }
 
     fclose(texto);
+
+
+    size_t depois = originais - poupados;
+
+    double percentagem = 0.0;
+
+    if (originais > 0) {
+        percentagem = 100.0 * poupados / originais;
+    }
+
     printf("Palavras substituídas: %zu\n", substituicoes);
+    printf("Caracteres originais: %zu\n", originais);
+    printf("Caracteres após substituição: %zu\n", depois);
+    printf("Poupança: %.2f%%\n", percentagem);
+
+
     return 0;
 }
 
