@@ -1,0 +1,5 @@
+versao;execucoes;media_s;minimo_s;maximo_s
+processos;10;7.546;6.77;8.48
+scripts;10;0.502;0.47;0.56
+sequencial;10;10.425;9.66;11.48
+threads;10;7.609;6.77;9.49
