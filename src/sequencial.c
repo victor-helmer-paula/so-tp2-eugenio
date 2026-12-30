@@ -12,6 +12,13 @@ typedef struct {
     char abreviatura[MAX_LINHA];
 } Entrada;
 
+typedef struct {
+    size_t palavras_substituidas;
+    size_t caracteres_originais;
+    size_t caracteres_finais;
+    double percentagem_poupanca;
+} Resultado;
+
 const char *procurar_abreviatura(const Entrada dicionario[],
                                  size_t numero_entradas,
                                  const char *palavra)
@@ -26,8 +33,7 @@ const char *procurar_abreviatura(const Entrada dicionario[],
 }
 
 int simular_escrita(const Entrada dicionario[], size_t numero_entradas,
-                    const char *nome_texto)
-{
+                    const char *nome_texto, Resultado *resultado){
     FILE *texto = fopen(nome_texto, "r");
     if (texto == NULL) {
         perror(nome_texto);
@@ -112,28 +118,17 @@ int simular_escrita(const Entrada dicionario[], size_t numero_entradas,
         percentagem_poupanca = 100.0 * caracteres_poupados / caracteres_originais;
     }
 
-    printf("Palavras substituídas: %zu\n", palavras_substituidas);
-    printf("Caracteres originais: %zu\n", caracteres_originais);
-    printf("Caracteres após substituição: %zu\n", caracteres_finais);
-    printf("Poupança: %.2f%%\n", percentagem_poupanca);
+    resultado->palavras_substituidas = palavras_substituidas;
+    resultado->caracteres_originais = caracteres_originais;
+    resultado->caracteres_finais = caracteres_finais;
+    resultado->percentagem_poupanca = percentagem_poupanca;
 
     return 0;
 }
 
-int main(int argc, char *argv[])
+int executar_dicionario(const char *nome_dicionario, const char *nome_texto,
+                        Resultado *resultado)
 {
-    if (argc != 3) {
-        fprintf(stderr, "Uso: %s dicionario.txt texto.txt\n", argv[0]);
-        return 1;
-    }
-
-    if (setlocale(LC_CTYPE, "C.UTF-8") == NULL) {
-        fprintf(stderr, "Não foi possível ativar C.UTF-8.\n");
-        return 1;
-    }
-
-    const char *nome_dicionario = argv[1];
-    const char *nome_texto = argv[2];
 
     FILE *ficheiro_dicionario = fopen(nome_dicionario, "r");
     if (ficheiro_dicionario == NULL) {
@@ -198,9 +193,62 @@ int main(int argc, char *argv[])
     fclose(ficheiro_dicionario);
 
     if (!erro) {
-        erro = simular_escrita(dicionario, numero_entradas, nome_texto);
+        erro = simular_escrita(dicionario, numero_entradas, nome_texto, resultado);
     }
 
     free(dicionario);
     return erro;
+}
+
+int main(int argc, char *argv[])
+{
+    if (argc != 6) {
+        fprintf(stderr,
+                "Uso: %s texto.txt contracao.txt truncagem.txt metodo3.txt saida.txt\n",
+                argv[0]);
+        return 1;
+    }
+
+    if (setlocale(LC_CTYPE, "C.UTF-8") == NULL) {
+        fprintf(stderr, "Não foi possível ativar C.UTF-8.\n");
+        return 1;
+    }
+
+    const char *nome_texto = argv[1];
+    const char *dicionarios[] = {argv[2], argv[3], argv[4]};
+    const char *metodos[] = {"contracao", "truncagem", "metodo3"};
+    const char *nome_saida = argv[5];
+    Resultado resultados[3];
+
+    for (int i = 0; i < 3; i++) {
+        if (executar_dicionario(dicionarios[i], nome_texto, &resultados[i]) != 0) {
+            return 1;
+        }
+    }
+
+    FILE *saida = fopen(nome_saida, "w");
+    if (saida == NULL) {
+        perror(nome_saida);
+        return 1;
+    }
+
+    for (int i = 0; i < 3; i++) {
+        if (fprintf(saida, "%s;%zu;%zu;%zu;%.2f\n",
+                    metodos[i],
+                    resultados[i].palavras_substituidas,
+                    resultados[i].caracteres_originais,
+                    resultados[i].caracteres_finais,
+                    resultados[i].percentagem_poupanca) < 0) {
+            perror(nome_saida);
+            fclose(saida);
+            return 1;
+        }
+    }
+
+    if (fclose(saida) != 0) {
+        perror(nome_saida);
+        return 1;
+    }
+
+    return 0;
 }
